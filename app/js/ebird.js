@@ -1,23 +1,22 @@
-// Optionele koppeling met de eBird API 2.0 (https://documenter.getpostman.com/view/664302/S1ENwy59)
-// Werkt alleen als in Instellingen een eBird API-sleutel is ingevuld.
-// Let op: in een publieke versie hoort de sleutel op een server (proxy), niet in de browser.
-import { APP } from "./config.js";
+// Recente waarnemingen van eBird (Cornell Lab of Ornithology), via onze eigen server (/api/ebird).
+// De eBird-sleutel staat op de server. De positie wordt afgerond op ongeveer 1 km voor ze
+// vertrekt, zodat bezoekers in dezelfde buurt dezelfde (gecachte) gegevens krijgen.
+// De exacte afstand rekent de browser zelf uit.
+import { rond, afstandKm } from "./locatie.js";
 
-const BASIS = "https://api.ebird.org/v2";
-
-async function vraag(pad, sleutel) {
-  const r = await fetch(BASIS + pad, { headers: { "X-eBirdApiToken": sleutel } });
-  if (r.status === 401 || r.status === 403) throw new Error("eBird-sleutel ongeldig");
-  if (!r.ok) throw new Error("eBird gaf een fout (" + r.status + ")");
-  return r.json();
-}
-
-// Recente waarnemingen van één soort: in de buurt (als lat/lon gekend) of in heel België.
-export async function recenteWaarnemingen(code, sleutel, { lat, lon } = {}) {
-  const pad = lat != null
-    ? `/data/obs/geo/recent/${code}?lat=${lat}&lng=${lon}&dist=25&back=30&maxResults=5`
-    : `/data/obs/${APP.land}/recent/${code}?back=30&maxResults=5`;
-  return vraag(pad, sleutel);
+// Geeft { straalKm, waarnemingen: [{ plaats, lat, lon, datum, aantal, afstandKm? }] }.
+// Met `bij` (exacte positie op het toestel) worden de plekken gesorteerd van dichtbij naar ver.
+export async function recenteWaarnemingen(code, { bij = null } = {}) {
+  const pad = bij ? `/api/ebird?soort=${encodeURIComponent(code)}&lat=${rond(bij.lat)}&lon=${rond(bij.lon)}`
+    : `/api/ebird?soort=${encodeURIComponent(code)}`;
+  const r = await fetch(pad);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.fout || "eBird gaf een fout (" + r.status + ")");
+  let lijst = d.waarnemingen || [];
+  if (bij) {
+    lijst = lijst.map(o => ({ ...o, afstandKm: afstandKm(bij, o) })).sort((a, b) => a.afstandKm - b.afstandKm);
+  }
+  return { straalKm: d.straalKm, waarnemingen: lijst };
 }
 
 export function soortPagina(code) {

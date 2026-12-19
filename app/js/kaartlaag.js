@@ -32,6 +32,7 @@ export function maakKaart(el, { stijl = KAART.wereldStijl, center = KAART.start,
     projection: "globe",
     attributionControl: false,
     cooperativeGestures: false,
+    performanceMetricsCollection: false,   // geen extra prestatiemetingen naar Mapbox
     ...opties,
   });
   kaart.addControl(new mapboxgl.AttributionControl({ compact: true }));

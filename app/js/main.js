@@ -38,8 +38,9 @@ function ctx() {
 function tekenKop(c) {
   const { level, punten } = c.status;
   const naam = opslag.get().profiel.naam;
-  document.title = APP.naam;
-  document.querySelector("#kop").innerHTML = `
+  const kop = document.querySelector("#kop");
+  if (!kop) return;   // inbedversie: geen kop
+  kop.innerHTML = `
     <a href="#/" class="logo"><img src="logo.png" alt="">${esc(APP.naam)}</a>
     <span class="kop-rechts">
     <a href="#/badges" class="level" title="${level.volgend ? `Nog ${level.volgend.vanaf - punten} punten tot ${level.volgend.naam}` : "Hoogste level!"}">
@@ -66,6 +67,7 @@ function render() {
   document.querySelectorAll(".onderbalk a").forEach(a => {
     const doel = a.getAttribute("href");
     a.classList.toggle("actief", doel === "#/" ? (hash === "#/" || hash.startsWith("#/vogel")) : hash.startsWith(doel));
+    if (a.classList.contains("actief")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   if (hash !== vorigeHash) window.scrollTo(0, 0);
   vorigeHash = hash;
@@ -87,6 +89,7 @@ async function start() {
 
 // Waarnemingen met een plek maar zonder land (bv. van een oudere versie, of zonder internet
 // opgeslagen) krijgen alsnog hun land, voor de reisbadges. Rustig na elkaar: max. 1 per seconde.
+// De server krijgt alleen een afgeronde positie (ongeveer 1 km).
 async function vulLandenAan() {
   const teDoen = opslag.get().waarnemingen.filter(w => w.lat != null && !w.land);
   for (const w of teDoen) {

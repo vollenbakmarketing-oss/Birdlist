@@ -20,9 +20,14 @@ npm start            # → http://localhost:8080
 npm test             # controleert vogels.json en de spelregels
 ```
 
-Elke andere webserver werkt ook: de map `app/` is een statische website
-(GitHub Pages, Netlify, je eigen hosting…). Open `index.html` niet rechtstreeks als
-bestand: browsers laten dan de vogeldata niet laden.
+De lokale server doet hetzelfde als de echte website: hij serveert `app/`, draait de
+serverfuncties uit `api/` (eBird en plaatsnamen) en zet dezelfde beveiligingsheaders.
+Voor "Recent gezien" lokaal: `EBIRD_API_KEY=jouwsleutel npm start`.
+De inbedversie zie je op <http://localhost:8080/embed>.
+
+**Online zetten** gebeurt met Vercel op **www.dododiary.be**. Het stappenplan voor een
+niet-programmeur staat in **[STAPPENPLAN.md](STAPPENPLAN.md)**, inclusief de iframe-code voor WordPress
+([docs/iframe-code.html](docs/iframe-code.html)).
 
 Op een gsm kan je de app via het browsermenu op je **startscherm** zetten (PWA). Daarna
 werkt hij ook offline, bijvoorbeeld in het bos.
@@ -61,9 +66,10 @@ laden per maand is gratis.
 
 1. Maak een account op <https://account.mapbox.com/auth/signup/>.
 2. Ga naar **Tokens** en maak een nieuwe token. Vul bij **URL restrictions** het adres van je app
-   in, bv. `https://vollenbakmarketing-oss.github.io/Birdlist/`. Zo kan niemand anders je sleutel gebruiken.
-3. Kopieer de token (begint met `pk.`) en zet hem in `app/js/config.js` bij `mapboxSleutel`.
-   Om snel te testen kan je hem ook in de app plakken bij ⚙️ Instellingen.
+   in: `https://www.dododiary.be`. Zo kan niemand anders je sleutel gebruiken.
+3. Zet de token (begint met `pk.`) in Vercel als environment variable `MAPBOX_TOKEN`
+   (zie STAPPENPLAN.md). Bij het bouwen wordt hij in `app/js/config.js` ingevuld.
+   Lokaal kan je hem in de app plakken bij ⚙️ Instellingen.
 
 Zonder sleutel werkt de app gewoon verder: alleen de kaarten worden niet getoond.
 
@@ -142,8 +148,17 @@ toont het kaartje een knop naar de soortpagina op xeno-canto.org.
 ## Structuur
 
 ```
-app/                    de website (statisch)
-  index.html
+api/                    serverfuncties (Vercel)
+  ebird.js              /api/ebird: recente waarnemingen, met de sleutel op de server
+  plaats.js             /api/plaats: plaatsnamen (OpenStreetMap), zoeken op naam
+  embed.js              /embed: inbedversie met CSP frame-ancestors uit EMBED_DOMEINEN
+  _gemeen.js, _csp.js   afronden, limiet per bezoeker, beveiligingsregels
+app/                    de website
+  index.html            volledige app
+  embed.html            inbedversie (zonder kop en vaste onderbalk)
+  privacy.html          privacytekst
+  deel.jpg              deelafbeelding (1200×630)
+  fonts/                lettertypes (op de eigen server)
   css/stijl.css
   data/vogels.json      ← de vogels
   stickers/             ← afbeeldingen (480 px, webp)
@@ -158,26 +173,35 @@ app/                    de website (statisch)
     raden.js            spelregels van Raad de vogel
     landen.js           landen → continenten, vlaggetjes
     waarneming-dialoog.js  venster om een waarneming toe te voegen of te bewerken
-    locatie.js          gps + plaatsnaam (OpenStreetMap)
-    ebird.js            eBird API
+    locatie.js          gps (pas na een klik), plaatsnaam, afronden, afstand
+    ebird.js            eBird via /api/ebird
+    embed.js            inbedversie: hoogte doorgeven aan de WordPress-pagina
     ui.js               hulpfuncties
     schermen/           één bestand per scherm
   sw.js                 offline-ondersteuning
-scripts/                beheerscripts (Node, geen afhankelijkheden)
+scripts/                beheerscripts (Node, geen afhankelijkheden), server.mjs, bouw.mjs
+vercel.json             hosting: headers (CSP), /embed, bouwstap
 tests/                  npm test
 ```
 
-Er is geen framework en geen build-stap: gewone JavaScript-modules. De enige externe
+Er is geen framework: gewone JavaScript-modules. De enige "build-stap" vult de Mapbox-sleutel in. De enige externe
 bibliotheek is [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/) voor de kaarten. Wil je later naar
 accounts en cloudopslag? Dan vervang je alleen `app/js/opslag.js`.
 
-## Privacy
+## Privacy en publiek gebruik
 
-- Geen accounts, geen tracking. Alles blijft in de browser van het toestel.
-- De locatie wordt alleen gebruikt om de plaatsnaam in te vullen (via OpenStreetMap Nominatim)
-  en wordt afgerond tot ongeveer 100 m bewaard.
-- De eBird-sleutel staat in de browser. Dat is prima voor een POC, maar in een publieke
-  versie hoort die op een kleine server (proxy).
+- Geen accounts, geen cookies, geen tracking. Het logboek blijft in de browser van het toestel.
+  De privacytekst voor bezoekers staat in `app/privacy.html`.
+- De locatie wordt pas gevraagd na een klik op **Gebruik mijn locatie**. Lukt dat niet, dan kan je
+  de plaats op naam zoeken.
+- Posities worden in de browser én op de server afgerond op 0,01° (ongeveer 1 km) voor ze naar
+  eBird of OpenStreetMap gaan. Zo delen bezoekers in dezelfde buurt de cache van Vercel. De exacte
+  afstand tot een eBird-plek rekent de browser uit.
+- De eBird-sleutel staat alleen op de server (`EBIRD_API_KEY`). Per bezoeker zijn er hooguit
+  40 eBird- en 30 plaatsnaamverzoeken per 10 minuten; antwoorden uit de cache tellen niet mee.
+  Privélocaties uit eBird (vaak iemands tuin) worden niet getoond.
+- Dit is een niet-commercieel hobbyproject. Dat is nodig voor de eBird API, het gratis Vercel-plan
+  en de geluiden van xeno-canto met een NC-licentie. Wordt het ooit commercieel, kijk dan alles opnieuw na.
 
 ## Ideeën voor de volgende stap
 
