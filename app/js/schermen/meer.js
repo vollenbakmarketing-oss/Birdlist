@@ -1,6 +1,7 @@
 // Instellingen, back-up en bronvermelding.
 import { CREDITS, ZELDZAAMHEID, APP, KAART } from "../config.js";
 import { esc, toast } from "../ui.js";
+import { isEmbed, VOLLEDIGE_APP } from "../embed.js";
 
 export function meerScherm(root, ctx) {
   const { opslag } = ctx;
@@ -32,16 +33,16 @@ export function meerScherm(root, ctx) {
 
     <section class="blok formulier">
       <h3>Voor ouders & leerkrachten</h3>
+      <p class="klein">${esc(APP.naam)} heeft geen account nodig en gebruikt geen cookies of tracking.
+        De lijst van je kind staat alleen op dit toestel. Je locatie wordt alleen gevraagd als je op
+        <em>Gebruik mijn locatie</em> tikt. <a href="privacy.html" target="_blank" rel="noopener">Lees de privacytekst</a>.</p>
+      ${isEmbed ? `<p class="klein">Je gebruikt ${esc(APP.naam)} in een andere website. Je lijst hier staat los van die in de
+        <a href="${VOLLEDIGE_APP}" target="_blank" rel="noopener">volledige app op dododiary.be</a>. Met een back-up kan je ze overzetten.</p>` : ""}
+      ${KAART.mapboxSleutel ? "" : `
       <label>Mapbox-sleutel voor de kaarten
         <input id="mapbox" type="password" value="${esc(s.instellingen.mapboxSleutel)}" placeholder="pk.…" autocomplete="off">
       </label>
-      <p class="klein">${KAART.mapboxSleutel ? "Er is al een sleutel ingesteld in de app. Vul hier alleen iets in om hem te vervangen." : "Gratis te maken op"}
-        <a href="https://account.mapbox.com" target="_blank" rel="noopener">account.mapbox.com</a> (de <em>Default public token</em>).</p>
-      <label>eBird API-sleutel (optioneel)
-        <input id="ebird" type="password" value="${esc(s.instellingen.ebirdSleutel)}" placeholder="Toont recente waarnemingen per vogel" autocomplete="off">
-      </label>
-      <p class="klein">Gratis aan te vragen op <a href="https://ebird.org/api/keygen" target="_blank" rel="noopener">ebird.org/api/keygen</a>. De sleutel blijft op dit toestel.</p>
-      <p class="klein">${esc(APP.naam)} bewaart geen gegevens online. De locatie wordt alleen gebruikt om de plaatsnaam in te vullen (via OpenStreetMap) en wordt afgerond bewaard.</p>
+      <p class="klein">Gratis te maken op <a href="https://account.mapbox.com" target="_blank" rel="noopener">account.mapbox.com</a> (de <em>Default public token</em>).</p>`}
       <button class="knop knop-gevaar" id="wis">Alles wissen</button>
     </section>
 
@@ -52,8 +53,7 @@ export function meerScherm(root, ctx) {
   `;
 
   root.querySelector("#naam").addEventListener("change", e => { opslag.zetProfiel({ naam: e.target.value.trim() }); toast("Naam bewaard"); });
-  root.querySelector("#mapbox").addEventListener("change", e => { opslag.zetInstellingen({ mapboxSleutel: e.target.value.trim() }); toast("Mapbox-sleutel bewaard"); });
-  root.querySelector("#ebird").addEventListener("change", e => { opslag.zetInstellingen({ ebirdSleutel: e.target.value.trim() }); toast("eBird-sleutel bewaard"); });
+  root.querySelector("#mapbox")?.addEventListener("change", e => { opslag.zetInstellingen({ mapboxSleutel: e.target.value.trim() }); toast("Mapbox-sleutel bewaard"); });
   root.querySelector("#export").addEventListener("click", () => {
     const blob = new Blob([opslag.exporteer()], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `dodo-diary-backup-${new Date().toISOString().slice(0, 10)}.json` });

@@ -5,6 +5,11 @@ import { recenteWaarnemingen, soortPagina } from "../ebird.js";
 import { openSpotDialoog } from "./spotten.js";
 import { bewerkWaarneming } from "../waarneming-dialoog.js";
 import { kaartBeschikbaar, maakKaart, stickerMarker, popup, grenzen } from "../kaartlaag.js";
+import { haalPositie, zoekPlaats, gpsFoutTekst, afstandTekst } from "../locatie.js";
+import { isEmbed, VOLLEDIGE_APP } from "../embed.js";
+
+// Gekozen buurt voor "Recent gezien" (alleen zolang de pagina open is, niet bewaard).
+let buurt = null;   // { lat, lon, naam }
 
 export function vogelScherm(root, ctx, id) {
   const v = ctx.vogels.find(x => x.id === id);
@@ -47,10 +52,19 @@ export function vogelScherm(root, ctx, id) {
       ${onthuld && v.ebird ? `
       <section class="blok" id="ebird">
         <h3>Recent gezien door vogelaars</h3>
-        <div id="ebird-inhoud">${ctx.opslag.get().instellingen.ebirdSleutel
-          ? `<p class="klein">Laden…</p>`
-          : `<p class="klein">Vul een eBird-sleutel in bij <a href="#/meer">Instellingen</a> om te zien waar deze vogel de laatste tijd gezien is.</p>`}</div>
-        <p class="klein"><a href="${soortPagina(v.ebird)}" target="_blank" rel="noopener">Meer over deze vogel op eBird →</a></p>
+        <p class="klein" id="ebird-waar"></p>
+        <div id="ebird-inhoud"><p class="klein">Laden…</p></div>
+        <div class="knoppen-locatie">
+          <button class="knop-mini" id="ebird-gps">📍 Gebruik mijn locatie</button>
+        </div>
+        <p class="klein locatie-hulp" id="ebird-hulp" hidden></p>
+        <form class="formulier" id="ebird-zoek" hidden>
+          <span class="rij"><input name="q" placeholder="Zoek een plaats, bv. Brugge" autocomplete="off" enterkeyhint="search" aria-label="Zoek een plaats">
+          <button class="knop-mini" type="submit">🔎 Zoek</button></span>
+          <ul class="plaats-resultaten" aria-live="polite"></ul>
+        </form>
+        <p class="klein"><a href="${soortPagina(v.ebird)}" target="_blank" rel="noopener">Meer over deze vogel op eBird →</a>
+          · Gegevens: eBird (Cornell Lab of Ornithology)</p>
       </section>` : ""}
     `;
 
@@ -74,20 +88,64 @@ export function vogelScherm(root, ctx, id) {
       } catch { kaartEl.remove(); }
     }
 
-    if (onthuld) laadEbird(root, ctx, v, lijst.at(-1));
+    if (onthuld && v.ebird) koppelEbird(root, v, lijst.filter(w => w.lat != null).at(-1));
   };
   teken();
 }
 
-async function laadEbird(root, ctx, v, laatste) {
-  const sleutel = ctx.opslag.get().instellingen.ebirdSleutel;
+function koppelEbird(root, v, laatste) {
+  const hulp = root.querySelector("#ebird-hulp");
+  const zoekForm = root.querySelector("#ebird-zoek");
+  const kies = b => { buurt = b; hulp.hidden = true; zoekForm.hidden = true; laadEbird(root, v, laatste); };
+
+  root.querySelector("#ebird-gps").addEventListener("click", async () => {
+    hulp.hidden = false;
+    hulp.textContent = "Locatie zoeken…";
+    try {
+      const p = await haalPositie();
+      kies({ ...p, naam: "jou" });
+    } catch (fout) {
+      hulp.innerHTML = esc(gpsFoutTekst(fout).replace(" of tik op de kaart", "")) + (isEmbed
+        ? ` Of <a href="${VOLLEDIGE_APP}" target="_blank" rel="noopener">open Dodo Diary in een nieuw venster</a>.` : "");
+      zoekForm.hidden = false;
+      zoekForm.q.focus();
+    }
+  });
+
+  zoekForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const uit = zoekForm.querySelector(".plaats-resultaten");
+    uit.innerHTML = `<li class="klein">Zoeken…</li>`;
+    try {
+      const lijst = await zoekPlaats(zoekForm.q.value);
+      uit.innerHTML = lijst.length
+        ? lijst.map((r, i) => `<li><button type="button" data-i="${i}">📍 ${esc(r.naam)}</button></li>`).join("")
+        : `<li class="klein">Niets gevonden. Probeer een gemeente of stad.</li>`;
+      uit.querySelectorAll("[data-i]").forEach(b => b.addEventListener("click", () => {
+        const r = lijst[b.dataset.i];
+        kies({ lat: r.lat, lon: r.lon, naam: r.plaats || r.naam });
+      }));
+    } catch (fout) { uit.innerHTML = `<li class="klein">${esc(fout.message)}</li>`; }
+  });
+
+  laadEbird(root, v, laatste);
+}
+
+async function laadEbird(root, v, laatste) {
   const doel = root.querySelector("#ebird-inhoud");
-  if (!sleutel || !doel || !v.ebird) return;
+  const waar = root.querySelector("#ebird-waar");
+  if (!doel) return;
+  const bij = buurt || (laatste ? { lat: laatste.lat, lon: laatste.lon, naam: laatste.plaats || "je laatste waarneming" } : null);
+  waar.textContent = bij
+    ? `De laatste 30 dagen, in de buurt van ${bij.naam === "jou" ? "jou" : bij.naam}:`
+    : "De laatste 30 dagen, in heel België:";
+  doel.innerHTML = `<p class="klein">Laden…</p>`;
   try {
-    const obs = await recenteWaarnemingen(v.ebird, sleutel, laatste?.lat != null ? { lat: laatste.lat, lon: laatste.lon } : {});
+    const { straalKm, waarnemingen } = await recenteWaarnemingen(v.ebird, { bij });
+    const obs = waarnemingen.slice(0, 5);
     doel.innerHTML = obs.length
-      ? `<ul class="ebird-lijst">${obs.map(o => `<li><strong>${esc(o.locName)}</strong><span>${datumTekst(o.obsDt)}${o.howMany ? ` · ${o.howMany}×` : ""}</span></li>`).join("")}</ul>`
-      : `<p class="klein">De laatste 30 dagen niet gemeld${laatste?.lat != null ? " in de buurt" : " in België"}. Een echte uitdaging!</p>`;
+      ? `<ul class="ebird-lijst">${obs.map(o => `<li><strong>${esc(o.plaats)}</strong><span>${datumTekst(o.datum)}${o.aantal ? ` · ${o.aantal}×` : ""}${o.afstandKm != null ? ` · <span class="afstand">${afstandTekst(o.afstandKm)}</span>` : ""}</span></li>`).join("")}</ul>`
+      : `<p class="klein">De laatste 30 dagen niet gemeld${bij ? ` binnen ${straalKm || 25} km` : " in België"}. Een echte uitdaging!</p>`;
   } catch (e) {
     doel.innerHTML = `<p class="klein">Kon eBird niet bereiken: ${esc(e.message)}</p>`;
   }

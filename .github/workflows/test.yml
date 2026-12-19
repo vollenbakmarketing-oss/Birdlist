@@ -1,0 +1,16 @@
+# Controleert bij elke wijziging of de vogeldata, de spelregels en de serverfuncties kloppen.
+# Het online zetten gebeurt door Vercel (zie STAPPENPLAN.md).
+name: Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test

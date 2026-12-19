@@ -403,3 +403,31 @@ h1, h2, h3 { font-family: var(--font-kop); line-height: 1.1; }
 .raad-overzicht { list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .raad-overzicht a { display: flex; flex-direction: column; align-items: center; width: 84px; font-size: .8rem; font-weight: 700; text-decoration: none; color: var(--tekst); }
 .raad-overzicht img { width: 64px; height: 64px; object-fit: contain; }
+
+/* ---------- Inbedversie (/embed, in een iframe) ----------
+   Geen kop en geen vaste onderbalk: het iframe groeit mee met de inhoud,
+   dus alles staat gewoon onder elkaar. */
+.embed body { min-height: 0; padding-bottom: 8px; }
+.embed .embed-tabs {
+  position: static; align-items: center; border-top: 0; border-bottom: 1px solid var(--rand);
+  padding: 6px 4px; border-radius: var(--rond) var(--rond) 0 0;
+}
+.embed .embed-tabs .spot-knop span { width: 44px; height: 44px; margin-top: 0; border-width: 2px; box-shadow: none; }
+.embed .embed-tabs .spot-knop img { width: 28px; height: 28px; }
+.embed .wereldkaart { height: 440px; }
+.embed .modal-achtergrond { place-items: start center; }
+.embed .modal { max-height: none; }
+.embed .toast { bottom: auto; top: 16px; }
+.embed .confetti { display: none; }
+
+/* ---------- Plaats zoeken & locatie ---------- */
+.plaats-resultaten { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.plaats-resultaten button {
+  width: 100%; text-align: left; border: 1px solid var(--rand); background: var(--bg); border-radius: 12px; padding: 8px 10px;
+}
+.plaats-resultaten button:hover, .plaats-resultaten button:focus-visible { border-color: var(--groen); }
+.locatie-hulp { margin: 6px 0 0; }
+.knoppen-locatie { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ebird-lijst .afstand { white-space: nowrap; font-weight: 700; color: var(--groen); }
+.tekstpagina { padding-bottom: 24px; }
+.tekstpagina ul { padding-left: 20px; }

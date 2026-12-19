@@ -1,9 +1,12 @@
 // Venster om een waarneming toe te voegen of te bewerken:
 // datum, plaats (met satellietkaartje om de plek aan te duiden) en notitie.
 // Het land wordt automatisch bepaald uit de plek (voor de reisbadges).
+// De locatie wordt pas gevraagd na een klik op "Gebruik mijn locatie". Lukt dat niet (geweigerd,
+// geen gps, of niet toegelaten in een iframe), dan kan je de plaats op naam zoeken.
 import { KAART } from "./config.js";
 import { esc, openModal } from "./ui.js";
-import { haalPositie, plaatsInfo } from "./locatie.js";
+import { haalPositie, plaatsInfo, zoekPlaats, gpsFoutTekst } from "./locatie.js";
+import { isEmbed, VOLLEDIGE_APP } from "./embed.js";
 import { vlag } from "./landen.js";
 import { kaartBeschikbaar, maakKaart, speldMarker } from "./kaartlaag.js";
 
@@ -35,11 +38,16 @@ export function openWaarnemingDialoog({ vogel, bestaande = null, opslaan, titel,
 
         <label for="w-plaats">Waar?</label>
         <span class="rij">
-          <input id="w-plaats" name="plaats" value="${esc(bestaande?.plaats)}" placeholder="bv. Gent, Citadelpark" autocomplete="off">
-          <button type="button" class="knop-mini" id="gps" title="Gebruik mijn locatie">📍 Hier</button>
+          <input id="w-plaats" name="plaats" value="${esc(bestaande?.plaats)}" placeholder="bv. Gent, Citadelpark" autocomplete="off" enterkeyhint="search">
+          <button type="button" class="knop-mini" id="zoek-plaats" title="Zoek deze plaats">🔎 Zoek</button>
         </span>
+        <div class="knoppen-locatie">
+          <button type="button" class="knop-mini" id="gps">📍 Gebruik mijn locatie</button>
+        </div>
+        <ul class="plaats-resultaten" aria-live="polite"></ul>
         ${metKaart ? `<div class="mini-kaart" id="mini-kaart"></div>` : ""}
         <small class="gps-status">${metKaart ? "Tik op de kaart om de plek aan te duiden." : ""}</small>
+        <p class="klein locatie-hulp" hidden></p>
 
         <label for="w-notitie">Notitie</label>
         <textarea id="w-notitie" name="notitie" rows="3" maxlength="500" placeholder="Wat deed hij? Hoe was het weer? Met wie was je?">${esc(bestaande?.notitie)}</textarea>
@@ -62,7 +70,7 @@ export function openWaarnemingDialoog({ vogel, bestaande = null, opslaan, titel,
   const toonStatus = tekst => { status.textContent = tekst + (land?.land ? ` · ${vlag(land.land)} ${land.landNaam || ""}` : ""); };
 
   // Plaatsnaam en land opzoeken bij een nieuwe plek.
-  const zoekPlaats = async (lat, lon) => {
+  const zoekPlaatsnaam = async (lat, lon) => {
     try {
       const info = await plaatsInfo(lat, lon);
       land = info.land ? { land: info.land, landNaam: info.landNaam } : null;
@@ -82,7 +90,7 @@ export function openWaarnemingDialoog({ vogel, bestaande = null, opslaan, titel,
     } else speld.setLngLat([lon, lat]);
     if (centreer) kaart.flyTo({ center: [lon, lat], zoom: Math.max(kaart.getZoom(), 15), duration: 1200 });
   };
-  const kiesPlek = (lat, lon, opties) => { zetSpeld(lat, lon, opties); toonStatus("📍 Plek aangeduid"); return zoekPlaats(lat, lon); };
+  const kiesPlek = (lat, lon, opties) => { zetSpeld(lat, lon, opties); toonStatus("📍 Plek aangeduid"); return zoekPlaatsnaam(lat, lon); };
 
   if (metKaart) {
     try {
@@ -99,20 +107,54 @@ export function openWaarnemingDialoog({ vogel, bestaande = null, opslaan, titel,
   }
   if (bestaande) toonStatus(pos ? "📍 Plek aangeduid" : "Nog geen plek aangeduid");
 
+  const hulp = el.querySelector(".locatie-hulp");
   const zoekLocatie = async () => {
     status.textContent = "Locatie zoeken…";
+    hulp.hidden = true;
     try {
       const p = await haalPositie();
       zetSpeld(p.lat, p.lon, { centreer: true });
       toonStatus("📍 Je huidige locatie");
-      await zoekPlaats(p.lat, p.lon);
+      await zoekPlaatsnaam(p.lat, p.lon);
       toonStatus("📍 Je huidige locatie");
-    } catch {
-      status.textContent = kaart ? "Geen gps: tik op de kaart of typ de plaats." : "Geen gps: typ de plaats.";
+    } catch (fout) {
+      status.textContent = "";
+      hulp.hidden = false;
+      hulp.innerHTML = esc(gpsFoutTekst(fout)) + (isEmbed
+        ? ` Of <a href="${VOLLEDIGE_APP}" target="_blank" rel="noopener">open Dodo Diary in een nieuw venster</a>, daar werkt je locatie misschien wel.`
+        : "");
+      form.plaats.focus();
     }
   };
   el.querySelector("#gps").addEventListener("click", zoekLocatie);
-  if (!bestaande) zoekLocatie();
+
+  // --- plaats zoeken op naam (pas na een klik of Enter) ---
+  const resultaten = el.querySelector(".plaats-resultaten");
+  const zoekOpNaam = async () => {
+    const tekst = form.plaats.value.trim();
+    if (tekst.length < 2) { form.plaats.focus(); return; }
+    resultaten.innerHTML = `<li class="klein">Zoeken…</li>`;
+    try {
+      const lijst = await zoekPlaats(tekst);
+      resultaten.innerHTML = lijst.length
+        ? lijst.map((r, i) => `<li><button type="button" data-i="${i}">📍 ${esc(r.naam)}</button></li>`).join("")
+        : `<li class="klein">Niets gevonden. Probeer een gemeente of stad.</li>`;
+      resultaten.querySelectorAll("[data-i]").forEach(b => b.addEventListener("click", () => {
+        const r = lijst[b.dataset.i];
+        resultaten.innerHTML = "";
+        land = r.land ? { land: r.land, landNaam: r.landNaam } : null;
+        form.plaats.value = r.plaats || r.naam;
+        plaatsZelfGetypt = true;
+        zetSpeld(r.lat, r.lon, { centreer: true });
+        hulp.hidden = true;
+        toonStatus(kaart ? "📍 Gevonden. Tik op de kaart om de plek preciezer aan te duiden." : "📍 Plaats gevonden");
+      }));
+    } catch (fout) {
+      resultaten.innerHTML = `<li class="klein">${esc(fout.message)}</li>`;
+    }
+  };
+  el.querySelector("#zoek-plaats").addEventListener("click", zoekOpNaam);
+  form.plaats.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); zoekOpNaam(); } });
 
   el.querySelector("#extra")?.addEventListener("click", () => { sluit(); extraKnop.actie(); });
 

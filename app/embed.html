@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl" class="embed">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dodo Diary · jouw vogellogboek</title>
+  <meta name="description" content="Dodo Diary is een gratis vogellogboek voor kinderen.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://www.dododiary.be/">
+  <meta name="theme-color" content="#1f5f3f">
+  <link rel="icon" href="favicon.png" type="image/png" sizes="48x48">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.33.0/mapbox-gl.css">
+  <script defer src="https://api.mapbox.com/mapbox-gl-js/v3.33.0/mapbox-gl.js"></script>
+  <link rel="stylesheet" href="css/stijl.css">
+</head>
+<body>
+  <nav class="onderbalk embed-tabs" aria-label="Hoofdmenu">
+    <a href="#/"><span>📖</span>Vogels</a>
+    <a href="#/kaart"><span>🗺️</span>Kaart</a>
+    <a href="#/spot" class="spot-knop" aria-label="Spot een vogel"><span><img src="verrekijker.svg" alt=""></span>Spot</a>
+    <a href="#/logboek"><span>📓</span>Logboek</a>
+    <a href="#/badges"><span>🏅</span>Badges</a>
+    <a href="#/meer" aria-label="Instellingen"><span>⚙️</span>Meer</a>
+  </nav>
+  <main id="scherm" class="scherm"><p class="leeg">Vogels laden…</p></main>
+  <script type="module" src="js/embed.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

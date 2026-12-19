@@ -1,0 +1,20 @@
+<!-- Dodo Diary: plak dit in een blok "Eigen HTML" (Custom HTML) in WordPress. -->
+<iframe id="dododiary" src="https://www.dododiary.be/embed" title="Dodo Diary, het vogellogboek"
+  allow="geolocation" loading="lazy"
+  style="width:100%;height:760px;border:0;border-radius:16px;display:block;"></iframe>
+<script>
+(function () {
+  var app = document.getElementById("dododiary");
+  window.addEventListener("message", function (e) {
+    if (e.origin !== "https://www.dododiary.be" || e.source !== app.contentWindow || !e.data) return;
+    if (e.data.type === "dododiary:hoogte") {
+      app.style.height = Math.max(400, Math.min(Number(e.data.hoogte) || 0, 20000)) + "px";
+    }
+    if (e.data.type === "dododiary:naarboven") {
+      var boven = app.getBoundingClientRect().top;
+      if (boven < 0 || boven > window.innerHeight * 0.6) app.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+})();
+</script>
+<p style="font-size:14px;">Werkt het niet? <a href="https://www.dododiary.be/" target="_blank" rel="noopener">Open Dodo Diary in een nieuw venster</a>.</p>
